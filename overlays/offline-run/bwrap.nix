@@ -1,6 +1,7 @@
 {
   bash,
   bubblewrap,
+  buildGoModule,
   closureInfo,
   coreutils,
   curl,
@@ -14,30 +15,30 @@
   lib,
   python3,
   runCommand,
-  stdenvNoCC,
 }:
-stdenvNoCC.mkDerivation (finalAttrs: {
-  name = "offline-run";
+buildGoModule (finalAttrs: {
+  pname = "offline-run";
+  version = "0";
 
-  dontUnpack = true;
-  strictDeps = true;
+  # The Go runner alone, so that the Gondolin runner's files beside it do not
+  # rebuild it.
+  src = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [./go.mod ./args.go ./args_test.go ./main.go ./main_test.go];
+  };
+  # The standard library alone.
+  vendorHash = null;
 
-  # For patchShebangs, which under strictDeps looks only here.
-  buildInputs = [bash];
+  # With cgo, os/user names the group through the C library's name
+  # services, as id(1) does, and finds what LDAP or sssd provide.
+  env.CGO_ENABLED = 1;
 
-  installPhase = ''
-    runHook preInstall
-
-    install -Dm755 ${./offline-run.sh} $out/bin/offline-run
-
-    substituteInPlace $out/bin/offline-run \
-      --replace-fail '@bash@' '${lib.getExe bash}' \
-      --replace-fail '@bwrap@' '${lib.getExe bubblewrap}' \
-      --replace-fail '@offlinePath@' '${lib.makeBinPath finalAttrs.passthru.offlineTools}' \
-      --replace-fail '@offlineStorePaths@' '${finalAttrs.passthru.offlineClosure}/store-paths'
-
-    runHook postInstall
-  '';
+  ldflags = [
+    "-X main.bwrapPath=${lib.getExe bubblewrap}"
+    "-X main.shellPath=${lib.getExe bash}"
+    "-X main.offlinePath=${lib.makeBinPath finalAttrs.passthru.offlineTools}"
+    "-X main.storePathsFile=${finalAttrs.passthru.offlineClosure}/store-paths"
+  ];
 
   # All a command finds on PATH. The sandbox binds these and their runtime
   # dependencies, and nothing else, from the store; a run that needs more,
@@ -49,8 +50,17 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # only where the builder allows nesting them.
   passthru.tests.sandbox = let
     run = "${finalAttrs.finalPackage}/bin/offline-run";
-    # Runs the guest script with curl and getent on PATH as well.
-    probe = "${coreutils}/bin/env PATH=${lib.makeBinPath ([curl getent] ++ finalAttrs.passthru.offlineTools)} ${lib.getExe bash}";
+    # Without cgo, so that its closure is the probe alone.
+    guest = buildGoModule {
+      pname = "offline-run-guest";
+      version = "0";
+      src = ../../tests/offline-run-guest;
+      vendorHash = null;
+      env.CGO_ENABLED = 0;
+      meta.mainProgram = "offline-run-guest";
+    };
+    # Runs the probe with getent on PATH as well.
+    probe = "${coreutils}/bin/env PATH=${lib.makeBinPath ([getent] ++ finalAttrs.passthru.offlineTools)} ${lib.getExe guest}";
   in
     runCommand "offline-run-sandbox" {
       nativeBuildInputs = [coreutils curl python3];
@@ -75,7 +85,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       # read-only, and an empty /run, /var/run, /tmp and $HOME.
       mkdir "$TMPDIR/ro"
       echo hello > "$TMPDIR/ro/file"
-      cp ${../../tests/offline-run-guest.sh} "$TMPDIR/ro/guest.sh"
 
       # The probes are bound in beside the tools.
       probes=()
@@ -83,11 +92,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         probes+=(--ro-mount "$path:$path")
       done < <(comm -13 \
         <(sort ${finalAttrs.passthru.offlineClosure}/store-paths) \
-        <(sort ${closureInfo {rootPaths = [curl getent];}}/store-paths))
+        <(sort ${closureInfo {rootPaths = [guest getent];}}/store-paths))
 
       ${run} --offline --state "" --config "" \
         --ro-mount "$TMPDIR/ro:/mnt/ro" "''${probes[@]}" \
-        -- ${probe} /mnt/ro/guest.sh "$port" /mnt/ro ${bubblewrap}
+        -- ${probe} "$port" /mnt/ro ${bubblewrap}
       [ ! -e "$TMPDIR/ro/new" ]
 
       # --guest-path puts the workspace there, read-only, and starts the
@@ -128,7 +137,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       if command -v systemd-run >/dev/null && systemd-run --user --scope --quiet true 2>/dev/null; then
         ${run} --memory 256M --cpus 1 \
           --ro-mount "$TMPDIR/ro:/mnt/ro" "''${probes[@]}" \
-          -- ${probe} /mnt/ro/guest.sh "$port" /mnt/ro ${bubblewrap} limited
+          -- ${probe} "$port" /mnt/ro ${bubblewrap} limited
       fi
       touch $out
     '';
