@@ -1,7 +1,7 @@
 name: Install Emacs
 description: >-
   Install emacs-nox and any extra apt packages, with the package download
-  retried when a slow mirror stalls it (install.sh says how). Call it with
+  retried when a slow mirror stalls it (main.go says how). Call it with
   `timeout-minutes: 5` on the step: the retries take 4 minutes at the worst.
 inputs:
   packages:
@@ -10,8 +10,16 @@ inputs:
 runs:
   using: composite
   steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version: '1.26'
+        cache: false
     - name: Install Emacs
       shell: bash
       env:
         EXTRA_PACKAGES: ${{ inputs.packages }}
-      run: bash "$GITHUB_ACTION_PATH/install.sh"
+      # Built, then run from the caller's directory, so a relative path in
+      # packages resolves there and apt's exit status passes through.
+      run: |
+        go build -C "$GITHUB_ACTION_PATH" -o "$RUNNER_TEMP/install-emacs" .
+        "$RUNNER_TEMP/install-emacs"
