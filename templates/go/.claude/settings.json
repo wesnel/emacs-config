@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-go.sh\""
+            "command": "go run \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-go\""
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-go.sh\"",
+            "command": "go run \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-go\"",
             "timeout": 150
           }
         ]
