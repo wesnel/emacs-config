@@ -23,7 +23,7 @@ const fail = (message) => {
   process.exit(2);
 };
 
-// The options are the same for the bubblewrap runner, offline-run.sh, so that
+// The options are the same for the bubblewrap runner, args.go, so that
 // one set of arguments is right or wrong for both.
 const parseArgs = (argv) => {
   const opts = {

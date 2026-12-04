@@ -239,7 +239,7 @@ has to be handed in with `--ro-mount`.
   may be repeated.
 - `--memory SIZE` (QEMU syntax, such as `4G`) and `--cpus N` size Gondolin's
   VM. How Bubblewrap applies them is described where it does, in
-  `overlays/offline-run/offline-run.sh`.
+  `overlays/offline-run/args.go`.
 - `--image` selects a Gondolin image directory or image selector; Bubblewrap
   accepts and ignores it.
 - `--offline`, and `--state ''` and `--config ''`, are accepted and change
