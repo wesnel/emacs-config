@@ -43,13 +43,18 @@ A suppression without a linter or an explanation fails nolintlint. Add dependenc
 restrictions only for concrete package boundaries, with the boundary's reason
 beside the rule in `.golangci.yml`.
 
-In Claude Code, project hooks in `.claude/hooks/` run `gofmt -w` on each
-edited `.go` file and, when you stop, `golangci-lint run` (or `go vet` where
+In Claude Code, project hooks run as Go programs, started with `go run` from
+`.claude/settings.json`; each is a `main` package under `.claude/hooks/`, which
+`./...` skips because the directory name starts with a dot (name the path to
+build, vet or lint one). `format-go` gofmts each edited `.go` file inside the
+project and, when it changed the file, tells you to re-read it before editing
+it again. `lint-go`, when you stop, runs `golangci-lint run` (or `go vet` where
 golangci-lint is missing) on the packages holding uncommitted or untracked
-`.go` files. The stop hook blocks at most one stop, sees nothing once a change
-is committed, and lets the stop through without `jq` or when `timeout` cuts
-the lint off at 120 s. It warns early; it does not replace the checks above.
-If gofmt reports a reformat, re-read the file before editing it again.
+`.go` files, from a project that is the git top level. It blocks at most one
+stop, sees nothing once a change is committed, and lets the stop through when
+the lint takes over 120 s. A hook never fails: it exits 0 and says nothing
+when it has nothing to report. They warn early; they do not replace the checks
+above.
 
 ## Go tests
 
