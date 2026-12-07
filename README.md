@@ -303,7 +303,8 @@ emacs -Q --batch -L /path/to/org-roam -L /path/to/emacsql -L ... \
 The guest image provisioning tests and the Gondolin runner tests use
 Node's built-in test runner. The runner tests replace the Gondolin SDK
 with a stub, so they need no VM. The same command runs the tests of CI's
-Emacs install script, which stub `apt-get`:
+Emacs install program, which stub `apt-get`; the install test builds that
+program, so it needs Go on `PATH`:
 
 ``` sh
 node --test tests/image.test.mjs tests/offline-run.test.mjs tests/install-emacs.test.mjs

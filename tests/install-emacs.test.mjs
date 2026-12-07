@@ -3,11 +3,20 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {spawnSync} from "node:child_process";
+import {execFileSync, spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 
-const script = process.env.INSTALL_EMACS_SCRIPT ??
-  fileURLToPath(new URL("../.github/actions/install-emacs/install.sh", import.meta.url));
+// The program under test: INSTALL_EMACS_PROGRAM names a built one, else the
+// action's Go program is built once into a directory removed at exit.
+const program = process.env.INSTALL_EMACS_PROGRAM ?? (() => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "install-emacs-bin-"));
+  process.on("exit", () => fs.rmSync(dir, {recursive: true, force: true}));
+  const out = path.join(dir, "install-emacs");
+  execFileSync("go", ["build", "-o", out, "."], {
+    cwd: fileURLToPath(new URL("../.github/actions/install-emacs/", import.meta.url)),
+  });
+  return out;
+})();
 
 // sudo and timeout just run their command, and apt-get is a stand-in: the
 // real one needs root and the network. It logs each call and fails the
@@ -50,7 +59,7 @@ const run = (t, {extra, updateFails = 0, downloadFails = 0}) => {
     DOWNLOAD_FAILS: String(downloadFails),
   };
   if (extra !== undefined) env.EXTRA_PACKAGES = extra;
-  const result = spawnSync("bash", [script], {env, encoding: "utf8"});
+  const result = spawnSync(program, [], {env, encoding: "utf8"});
   const calls = fs.readFileSync(log, "utf8").trim().split("\n").filter(Boolean);
   const count = (re) => calls.filter((c) => re.test(c)).length;
   // Each call's kind and the `timeout` duration it ran under, or "none".
