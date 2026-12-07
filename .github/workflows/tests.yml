@@ -33,6 +33,21 @@ jobs:
           (kill-emacs)
           '
 
+  go-template-hooks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tests/go-template-hooks/go.mod
+          cache: false
+      - name: Test the Go template's Claude Code hooks
+        working-directory: tests/go-template-hooks
+        run: go test -count=1 ./...
+
   image:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
